@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>할 일 목록</title>
+<meta name="theme-color" content="#1f3a5f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="할 일">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/*
+VOICE: 가볍고 손에 붙는 도구, 군더더기 없이.
+IDEA: 날마다 한 장씩 넘기는 체크리스트 메모 패드 — 지난 장도 그대로 남아 있다.
+PICTURE: 목록 자체가 그림. 머리에 진행 숫자·바, 그 아래 2주치 날짜 띠(하루 완료율 막대).
+COLOUR and TYPE: 짙은 남청 바탕, 흰 종이, 토마토 #ff5a36 포인트 / IBM Plex Sans KR.
+LAYOUT: 가운데 한 열(최대 640px), 날짜 띠 → 입력 → 필터 → 목록 → 하단 도구.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#1f3a5f,#0d1726);--paper:light-dark(#ffffff,#172235);
+  --ink:light-dark(#16202e,#e8edf4);--mute:light-dark(#6b7686,#8d9aae);
+  --line:light-dark(#e6e9ee,#26344b);--acc:#ff5a36;--accSoft:light-dark(#fff0eb,#3a2220)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;-webkit-tap-highlight-color:transparent;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;min-height:100vh}
+.wrap{max-width:640px;margin:0 auto;padding:clamp(24px,5vw,56px) max(4vw,14px) 48px}
+.pad{background:var(--paper);border-radius:14px;box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 24px 50px -20px rgba(0,0,0,.45);overflow:hidden}
+header{padding:28px 28px 20px;border-bottom:2px solid var(--ink)}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(30px,6vw,42px);line-height:1.05;font-weight:700;letter-spacing:-.02em}
+.nav{display:flex;align-items:center;gap:2px;margin:6px 0 0 -10px;color:var(--mute);font-size:14px}
+.nav button{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;color:var(--mute)}
+.nav button:hover:not(:disabled){background:var(--accSoft);color:var(--acc)}
+.nav button:disabled{opacity:.3;cursor:default}
+.nav svg{width:16px;height:16px}
+.datebtn{position:relative;width:auto!important;padding:0 6px;white-space:nowrap}
+.datebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.prog{text-align:right}
+.big{font-size:32px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.big small{font-size:16px;color:var(--mute);font-weight:500}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:18px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .35s ease}
+.strip{position:relative;display:flex;gap:4px;overflow-x:auto;padding:14px 22px 12px;border-bottom:1px solid var(--line);scrollbar-width:thin}
+.day{flex:none;width:40px;padding:6px 0 4px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--mute)}
+.day b{font-size:15px;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.day .m{width:6px;height:22px;border-radius:3px;background:var(--line);position:relative;overflow:hidden}
+.day .m i{position:absolute;left:0;right:0;bottom:0;background:var(--acc)}
+.day.none .m{opacity:.35}
+.day.sun{color:var(--acc)}
+.day:hover{background:var(--accSoft)}
+.day[aria-current=true]{background:var(--ink);color:var(--paper)}
+.day[aria-current=true] b{color:var(--paper)}
+.day[aria-current=true] .m{background:rgba(255,255,255,.25)}
+.past{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px 12px 28px;background:var(--accSoft);font-size:15px;flex-wrap:wrap}
+.past[hidden],form[hidden]{display:none}
+.past button{color:var(--acc);font-weight:700;padding:8px 12px;min-height:40px;border-radius:8px}
+form{display:flex;gap:8px;padding:18px 28px;border-bottom:1px solid var(--line)}
+input[type=text]{flex:1;font:inherit;font-size:16px;padding:12px 14px;min-height:48px;border:1.5px solid var(--line);border-radius:10px;background:transparent;color:var(--ink)}
+input[type=text]:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px var(--accSoft)}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+button:focus-visible,.chk:focus-visible,.datebtn:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.add{background:var(--acc);color:#fff;font-weight:700;padding:0 20px;min-height:48px;border-radius:10px;white-space:nowrap}
+.add:hover{filter:brightness(1.06)}
+.filters{display:flex;gap:4px;padding:12px 22px 0;flex-wrap:wrap}
+.filters button{padding:8px 14px;min-height:40px;border-radius:999px;font-size:15px;color:var(--mute)}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:500}
+ul{list-style:none;margin:8px 0 0;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:6px 16px 6px 22px;border-bottom:1px solid var(--line);min-height:58px}
+li:last-child{border-bottom:0}
+.chk{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:10px}
+.chk:disabled{cursor:default}
+.chk span{width:24px;height:24px;border:2px solid var(--mute);border-radius:7px;display:grid;place-items:center;transition:.15s}
+.chk svg{width:14px;height:14px;opacity:0}
+li.done .chk span{background:var(--acc);border-color:var(--acc)}
+li.done .chk svg{opacity:1}
+.txt{flex:1;padding:8px 0;overflow-wrap:anywhere;cursor:text}
+.ro .txt{cursor:default}
+.txt em{display:block;font-style:normal;font-size:13px;color:var(--mute);text-decoration:none}
+li.done .txt{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--acc);text-decoration-thickness:2px}
+.edit{flex:1;font:inherit;padding:8px 10px;border:1.5px solid var(--acc);border-radius:8px;background:transparent;color:var(--ink);min-height:44px}
+.act{display:flex;gap:2px;opacity:.55}
+li:hover .act,li:focus-within .act{opacity:1}
+.act button{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;color:var(--mute)}
+.act button:hover{background:var(--accSoft);color:var(--acc)}
+.act svg{width:18px;height:18px}
+.empty{padding:48px 24px;text-align:center;color:var(--mute);display:block}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:4px}
+footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px 12px 28px;border-top:2px solid var(--ink);font-size:14px;color:var(--mute);flex-wrap:wrap}
+footer button{padding:8px 12px;min-height:40px;border-radius:8px;font-size:14px}
+footer button:hover:not(:disabled){color:var(--acc)}
+footer button:disabled{opacity:.4;cursor:default}
+footer button[hidden]{display:none}
+.inst{display:block;margin:20px auto 0;padding:10px 18px;min-height:44px;border-radius:999px;border:1.5px solid rgba(255,255,255,.35);color:#fff;font-weight:500;font-size:15px}
+.inst:hover{background:rgba(255,255,255,.1)}
+.inst[hidden]{display:none}
+.bk{padding:16px 28px 20px;border-top:1px solid var(--line);background:var(--accSoft)}
+.bk[hidden]{display:none}
+.bk p{margin:0 0 12px;font-size:15px}
+.bk .small{margin:12px 0 0;font-size:13px;color:var(--mute)}
+.bkb{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-grid;place-items:center;padding:0 16px;min-height:44px;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer;border:1.5px solid var(--acc);color:var(--acc);background:var(--paper)}
+.btn.main{background:var(--acc);color:#fff}
+.btn input{display:none}
+#bkBtn.due{color:var(--acc);font-weight:700}
+.hint{color:rgba(255,255,255,.62);font-size:13px;text-align:center;margin-top:18px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,160%);background:var(--ink);color:var(--paper);padding:10px 10px 10px 18px;border-radius:12px;display:flex;gap:12px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .25s ease;max-width:calc(100vw - 28px);font-size:15px}
+.toast.show{transform:translate(-50%,0)}
+.toast button{color:var(--acc);font-weight:700;padding:8px 12px;min-height:40px}
+.toast button[hidden]{display:none}
+@media(max-width:600px){header,form{padding-left:18px;padding-right:18px}.strip{padding-left:12px;padding-right:12px}li{padding-left:10px;padding-right:6px;gap:4px}footer,.past{padding-left:18px}.act{opacity:1}.prog{text-align:left}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="pad">
+    <header>
+      <div class="top">
+        <div>
+          <h1 id="title">오늘 할 일</h1>
+          <div class="nav">
+            <button id="prev" aria-label="이전 날"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L5 8l5 5"/></svg></button>
+            <label class="datebtn"><span id="date"></span><input type="date" id="pick" aria-label="날짜 고르기"></label>
+            <button id="next" aria-label="다음 날"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
+          </div>
+        </div>
+        <div class="prog"><div class="big" id="count">0<small> / 0 완료</small></div></div>
+      </div>
+      <div class="bar"><i id="bar"></i></div>
+    </header>
+    <div class="strip" id="strip" role="group" aria-label="최근 2주"></div>
+    <div class="past" id="past" hidden><span id="pastMsg">지난 기록을 보고 있어요</span><button id="toToday">오늘로 돌아가기</button></div>
+    <form id="form" autocomplete="off">
+      <input type="text" id="new" placeholder="할 일을 입력하고 Enter" aria-label="새 할 일" maxlength="200">
+      <button class="add" type="submit">추가</button>
+    </form>
+    <div class="filters" role="group" aria-label="보기 필터">
+      <button data-f="all" aria-pressed="true">전체</button>
+      <button data-f="active" aria-pressed="false">진행 중</button>
+      <button data-f="done" aria-pressed="false">완료</button>
+    </div>
+    <ul id="list"></ul>
+    <footer>
+      <span id="left">남은 일 0개</span>
+      <span><button id="allDone">모두 완료</button><button id="bkBtn" aria-expanded="false">백업</button></span>
+    </footer>
+    <section class="bk" id="bk" hidden>
+      <p id="bkInfo"></p>
+      <div class="bkb">
+        <button class="btn main" id="exp">백업 파일 저장</button>
+        <label class="btn">백업에서 복원<input type="file" id="imp" accept=".json,application/json"></label>
+      </div>
+      <p class="small">복원하면 백업 속 항목이 더해져요. 지금 있는 항목은 지워지거나 바뀌지 않아요.</p>
+    </section>
+  </div>
+  <p class="hint">못 끝낸 일은 다음 날로 이어지고, 끝낸 일은 그날 기록에 남아요 · 모든 기록은 이 휴대폰 안에만 저장돼요 · 키보드의 마이크 버튼으로 말해서 입력할 수 있어요</p>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="undo">되돌리기</button></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad2=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+const parse=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const shift=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return key(d)};
+const nice=k=>parse(k).toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
+const isDay=k=>/^\d{4}-\d{2}-\d{2}$/.test(k||'');
+const CHECK='<svg viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 7.5l3 3 6-7"/></svg>';
+const PEN='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3.5l3 3L7 16H4v-3z"/></svg>';
+const BIN='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10"/></svg>';
+
+/* 항목: {id,text,day(만든 날),doneDay(끝낸 날|null),delDay(지운 날|null),ts} */
+let today=key(new Date()),view=today,filter='all',editing=null,undoData=null,toastT=0;
+let items={};
+const LKEY='todo-pwa-v1',BKEY='todo-pwa-lastbackup';
+
+const clean=o=>({id:String(o.id),text:String(o.text||'').slice(0,200),day:isDay(o.day)?o.day:today,
+  doneDay:isDay(o.doneDay)?o.doneDay:null,delDay:isDay(o.delDay)?o.delDay:null,ts:Number(o.ts)||0});
+
+function loadLocal(){
+  let arr=null;
+  try{arr=JSON.parse(localStorage.getItem(LKEY))}catch(e){}
+  if(!Array.isArray(arr))arr=[];
+  items={};arr.forEach(o=>{if(o&&o.id){const c=clean(o);items[c.id]=c}});
+}
+const saveLocal=()=>{try{localStorage.setItem(LKEY,JSON.stringify(Object.values(items)))}catch(e){}};
+
+function put(list){list.forEach(it=>{items[it.id]=it});saveLocal();render()}
+
+/* 그날 보였던 항목과 그날의 완료 여부 */
+const onDay=(it,d)=>it.day<=d&&!(it.doneDay&&it.doneDay<d)&&!(it.delDay&&it.delDay<=d);
+const doneOn=(it,d)=>!!it.doneDay&&it.doneDay<=d;
+const dayItems=d=>Object.values(items).filter(it=>onDay(it,d)).sort((a,b)=>b.ts-a.ts);
+const firstDay=()=>Object.values(items).reduce((m,it)=>it.day<m?it.day:m,today);
+
+function renderStrip(){
+  const cells=[];
+  for(let i=13;i>=0;i--){
+    const d=shift(today,-i),list=dayItems(d),n=list.length,k=list.filter(t=>doneOn(t,d)).length;
+    const dt=parse(d),wd='일월화수목금토'[dt.getDay()];
+    cells.push('<button class="day'+(n?'':' none')+(dt.getDay()===0?' sun':'')+'" data-d="'+d+'" aria-current="'+(d===view)+'" aria-label="'+nice(d)+(n?', '+n+'개 중 '+k+'개 완료':', 기록 없음')+'">'+wd+'<b>'+dt.getDate()+'</b><span class="m"><i style="height:'+(n?Math.round(k/n*100):0)+'%"></i></span></button>');
+  }
+  $('strip').innerHTML=cells.join('');
+  const cur=$('strip').querySelector('[aria-current=true]'),st=$('strip');
+  if(cur&&st.dataset.v!==view){st.dataset.v=view;st.scrollLeft=cur.offsetLeft-st.clientWidth/2+cur.offsetWidth/2}
+}
+
+function render(){
+  if(editing&&document.activeElement&&document.activeElement.classList.contains('edit'))return; // 수정 중엔 다시 그리지 않음
+  const isToday=view===today,all=dayItems(view);
+  const total=all.length,done=all.filter(t=>doneOn(t,view)).length;
+  $('title').textContent=isToday?'오늘 할 일':'지난 기록';
+  $('date').textContent=nice(view)+(isToday?' · 오늘':'');
+  $('pick').value=view;$('pick').max=today;$('pick').min=firstDay();
+  $('prev').disabled=view<=firstDay();$('next').disabled=isToday;
+  $('count').innerHTML=done+'<small> / '+total+' 완료</small>';
+  $('bar').style.width=(total?done/total*100:0)+'%';
+  $('left').textContent=isToday?'남은 일 '+(total-done)+'개':(total?'이날 '+Math.round(done/total*100)+'% 완료':'이날 기록 없음');
+  $('form').hidden=!isToday;
+  $('past').hidden=isToday;
+  $('pastMsg').textContent=nice(view)+' 기록 · 보기 전용';
+  $('allDone').hidden=!isToday;$('allDone').disabled=!total||done===total;
+  document.querySelectorAll('.filters button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===filter));
+  renderStrip();bkState();
+  const shown=all.filter(t=>filter==='all'||(filter==='done'?doneOn(t,view):!doneOn(t,view)));
+  if(!shown.length){
+    const msg=!total?(isToday?['할 일이 없어요','위 입력칸에 첫 할 일을 적어보세요.']:['이날은 기록이 없어요','다른 날짜를 골라 보세요.'])
+      :filter==='done'?['완료한 일이 없어요',isToday?'하나씩 체크해 나가봐요.':'']
+      :['모두 끝냈어요!',isToday?'오늘도 수고했어요.':''];
+    $('list').innerHTML='<li class="empty"><b>'+msg[0]+'</b>'+msg[1]+'</li>';
+    return;
+  }
+  $('list').className=isToday?'':'ro';
+  $('list').innerHTML=shown.map(t=>{
+    const dn=doneOn(t,view);
+    const since=t.day<view?'<em>'+nice(t.day)+'부터 이어짐</em>':'';
+    return '<li data-id="'+esc(t.id)+'" class="'+(dn?'done':'')+'">'+
+    '<button class="chk" data-a="toggle" role="checkbox" aria-checked="'+dn+'" aria-label="완료 표시: '+esc(t.text)+'"'+(isToday?'':' disabled')+'><span>'+CHECK+'</span></button>'+
+    (editing===t.id&&isToday
+      ?'<input class="edit" type="text" value="'+esc(t.text)+'" aria-label="할 일 수정" maxlength="200">'
+      :'<span class="txt">'+esc(t.text)+since+'</span>')+
+    (isToday?'<div class="act"><button data-a="edit" aria-label="수정">'+PEN+'</button><button data-a="del" aria-label="삭제">'+BIN+'</button></div>':'')+'</li>'}).join('');
+  const ed=$('list').querySelector('.edit');
+  if(ed){ed.focus();ed.setSelectionRange(ed.value.length,ed.value.length)}
+}
+
+function toast(msg,prev){
+  undoData=prev||null;
+  $('toastMsg').textContent=msg;$('undo').hidden=!prev;
+  $('toast').classList.add('show');
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>{$('toast').classList.remove('show');undoData=null},5000);
+}
+const copy=it=>({...it});
+
+function addItem(text){
+  const v=String(text||'').trim().slice(0,200);if(!v)return;
+  put([{id:uid(),text:v,day:today,doneDay:null,delDay:null,ts:Date.now()}]);
+}
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  if(filter==='done')filter='all';
+  addItem($('new').value);$('new').value='';
+});
+
+function finishEdit(id,v){
+  if(editing===id)editing=null;
+  const t=items[id];v=String(v||'').trim();
+  if(t&&v&&v!==t.text)put([{...t,text:v.slice(0,200)}]);else render();
+}
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b||view!==today)return;
+  const t=items[b.closest('li').dataset.id];if(!t)return;
+  const a=b.dataset.a;
+  if(a==='toggle')put([{...t,doneDay:doneOn(t,today)?null:today}]);
+  else if(a==='edit'){editing=t.id;render()}
+  else if(a==='del'){
+    put([{...t,delDay:today}]);
+    toast('“'+(t.text.length>18?t.text.slice(0,18)+'…':t.text)+'” 삭제됨',[copy(t)]);
+  }
+});
+$('list').addEventListener('dblclick',e=>{
+  const li=e.target.closest('li[data-id]');
+  if(li&&view===today&&e.target.closest('.txt')){editing=li.dataset.id;render()}
+});
+$('list').addEventListener('keydown',e=>{
+  if(!e.target.classList.contains('edit'))return;
+  if(e.key==='Enter'){e.preventDefault();e.target.blur()}
+  else if(e.key==='Escape'){editing=null;e.target.blur();render()}
+});
+$('list').addEventListener('focusout',e=>{
+  if(!e.target.classList.contains('edit')||!editing)return;
+  const id=editing,v=e.target.value;
+  setTimeout(()=>finishEdit(id,v),0);
+});
+
+document.querySelector('.filters').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-f]');if(!b)return;
+  filter=b.dataset.f;editing=null;render();
+});
+$('allDone').addEventListener('click',()=>{
+  const open=dayItems(today).filter(t=>!doneOn(t,today));
+  put(open.map(t=>({...t,doneDay:today})));
+  toast('모두 완료로 표시했어요',open.map(copy));
+});
+$('undo').addEventListener('click',()=>{
+  if(!undoData)return;
+  const back=undoData;undoData=null;
+  $('toast').classList.remove('show');put(back);
+});
+
+/* 날짜 이동 */
+const go=d=>{if(!isDay(d))return;view=d>today?today:d;editing=null;render()};
+$('prev').addEventListener('click',()=>go(shift(view,-1)));
+$('next').addEventListener('click',()=>go(shift(view,1)));
+$('toToday').addEventListener('click',()=>go(today));
+$('pick').addEventListener('change',e=>go(e.target.value));
+$('strip').addEventListener('click',e=>{const b=e.target.closest('.day');if(b)go(b.dataset.d)});
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input'))return;
+  if(e.key==='ArrowLeft'&&!$('prev').disabled)go(shift(view,-1));
+  else if(e.key==='ArrowRight'&&view<today)go(shift(view,1));
+});
+function tick(){ // 자정이 지나면 새 날로
+  const k=key(new Date());
+  if(k!==today){const wasToday=view===today;today=k;if(wasToday)view=k;render()}
+}
+setInterval(tick,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+
+/* 백업 · 복원 */
+const lastBk=()=>{try{return localStorage.getItem(BKEY)||''}catch(e){return ''}};
+function bkState(){
+  const n=Object.keys(items).length,lb=lastBk();
+  const due=n>0&&(!lb||(Date.now()-new Date(lb).getTime())>14*864e5);
+  $('bkBtn').classList.toggle('due',due);
+  $('bkBtn').textContent=due?'백업 필요':'백업';
+  const kb=Math.max(1,Math.round(new Blob([JSON.stringify(Object.values(items))]).size/1024));
+  $('bkInfo').textContent='항목 '+n+'개 · 약 '+kb+'KB · '+(lb?'마지막 백업 '+new Date(lb).toLocaleDateString('ko-KR',{month:'long',day:'numeric'}):'아직 백업한 적 없어요');
+}
+$('bkBtn').addEventListener('click',()=>{const open=$('bk').hidden;$('bk').hidden=!open;$('bkBtn').setAttribute('aria-expanded',open);if(open)$('bk').scrollIntoView({block:'nearest',behavior:'smooth'})});
+$('exp').addEventListener('click',async()=>{
+  const data=JSON.stringify({app:'todo-pwa',version:1,exported:new Date().toISOString(),items:Object.values(items)});
+  const name='todo-backup-'+today+'.json';
+  const file=new File([data],name,{type:'application/json'});
+  const done=()=>{try{localStorage.setItem(BKEY,new Date().toISOString())}catch(e){}bkState();toast('백업 파일을 만들었어요')};
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);done();
+});
+$('imp').addEventListener('change',async e=>{
+  const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());
+    const arr=Array.isArray(o)?o:o&&Array.isArray(o.items)?o.items:null;
+    if(!arr)throw 0;
+    const add=arr.filter(x=>x&&x.id&&x.text&&!items[String(x.id)]).map(clean);
+    put(add);
+    toast(add.length?'백업에서 '+add.length+'개를 되살렸어요':'새로 더할 항목이 없어요 (이미 모두 있어요)');
+  }catch(err){toast('백업 파일을 읽지 못했어요. 이 앱에서 만든 .json 파일인지 확인해 주세요')}
+});
+
+/* 오프라인 동작, 저장 공간 보호 */
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+loadLocal();
+render();
+
+}
+</script>
+</body>
+</html>
