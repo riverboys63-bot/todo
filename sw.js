@@ -1,6 +1,6 @@
 // 앱 파일을 휴대폰에 저장해 두고, 인터넷이 없어도 저장본으로 열어요.
 // 앱을 고친 뒤 다시 올릴 때는 아래 버전 숫자를 올려 주세요.
-const CACHE = 'todo-pwa-v3';
+const CACHE = 'todo-pwa-v4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 const FB = 'https://www.gstatic.com/firebasejs/11.0.2/';
 const LIBS = ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(f => FB + f);
